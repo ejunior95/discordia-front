@@ -23,7 +23,7 @@ O frontend também reúne áreas protegidas para jogos, batalha de rima, RPG, da
 
 ## Requisitos
 
-- Node.js compatível com Vite 6
+- Node.js 22.16 (versão em `.node-version`; o `package.json` aceita Node 20 ou superior)
 - pnpm 10.24.0 ou superior
 - Backend do discordIA disponível e configurado para autenticação por cookies
 - `VITE_API_BASE_URL` apontando para a API
@@ -39,7 +39,7 @@ VITE_FLAG_ISWORKING=false
 
 `VITE_API_BASE_URL` é obrigatória. A aplicação falha na inicialização se ela não estiver definida.
 
-`VITE_FLAG_ISWORKING=true` exibe a página temporária de criação na landing, login e cadastro.
+`VITE_FLAG_ISWORKING=true` exibe a página temporária de criação (`PageCreating`) na landing, no login, no cadastro e em `/auth/verify-email`. É um modo de manutenção geral, não uma feature flag por funcionalidade.
 
 ## Instalação
 
@@ -52,18 +52,24 @@ pnpm install
 ```bash
 pnpm run dev      # inicia o servidor Vite em desenvolvimento
 pnpm run build    # executa typecheck com tsc e gera build de produção
-pnpm run lint     # valida o código com ESLint
+pnpm run lint     # valida o código com ESLint (não altera arquivos)
 pnpm run preview  # serve localmente o build de produção
 ```
+
+Para validar só o que mudou: `pnpm exec eslint <arquivos>`.
 
 ## Estrutura principal
 
 ```text
 src/
   App.tsx                    # rotas, lazy loading e proteção de páginas
-  main.tsx                   # bootstrap com AuthProvider, CurrentIAProvider e StrictMode
+  main.tsx                   # bootstrap com StrictMode, AuthProvider, CurrentIAProvider e AgentsProvider
   config/navigation.ts       # itens e capacidades usados na navegação principal
+  config/legal.ts            # versão (TERMS_VERSION) e placeholders dos textos legais em src/legal/*.md
   contexts/AuthContext.tsx   # autenticação, plano, capacidades e créditos
+  contexts/CurrentIAContext.tsx # IA escolhida para os jogos de uma IA
+  contexts/AgentsContext.tsx # nomes e modelos das IAs vindos de GET /find-all-agents
+  components/theme-provider.tsx # tema light/dark/system
   custom-components/         # layout, navbar, guards, gates e componentes do app
   features/chat/             # experiência principal do chat competitivo
   features/home/             # dashboard, leaderboard e atividades recentes
@@ -75,16 +81,19 @@ src/
   features/rpg/              # campanha RPG com narração opcional
   pages/                     # páginas de rota
   server/api.ts              # instância Axios compartilhada
-  services/                  # chamadas HTTP para auth, usuário, IA, billing, créditos, stats e áudio
+  services/                  # chamadas HTTP para auth, usuário, agentes, IA, billing, créditos, stats e áudio
 ```
 
 ## Rotas
 
-- Públicas: `/`, `/login`, `/register`
+- Públicas: `/`, `/login`, `/register`, `/auth/verify-email`
+- Legais, sem guard: `/terms`, `/privacy`, `/cookies`
 - Protegidas: `/home`, `/chat`, `/games`, `/games/chess`, `/games/jokenpo`, `/games/hangman`, `/rap-battle`, `/rpg`, `/profile`, `/settings`, `/subscription`
 - Fallback: `*` renderiza a página `NotFound`
 
-As páginas protegidas usam `ProtectedRoute`; login e cadastro usam `PublicRoute` quando a aplicação não está em modo de página em criação.
+As páginas protegidas usam `ProtectedRoute`. Login, cadastro e verificação de e-mail usam `PublicRoute` quando a aplicação não está em modo de página em criação.
+
+Xadrez, jokenpô e forca redirecionam para `/games` quando nenhuma IA foi escolhida (`CurrentIAContext`, salvo em `localStorage['currentIA']`).
 
 As rotas abaixo também usam `FeatureGate`:
 
@@ -101,7 +110,7 @@ O chat vive em `src/features/chat` e funciona por rodadas:
 - `useChatRounds` controla envio, cancelamento, retry, votos, vencedor e persistência em `localStorage`.
 - `askToAll(question, signal)` consulta ChatGPT, Gemini, DeepSeek e Grok em uma única rodada e recebe `roundId`.
 - `askToOne(question, agent)` refaz a resposta de uma IA específica.
-- `voteOnRound(roundId, agent)` registra no backend a IA vencedora escolhida pelo usuário.
+- `voteOnRound(roundId, agent)` registra no backend a IA vencedora escolhida pelo usuário. O voto é otimista, e um `409` (voto já registrado) mantém o voto na tela.
 - Cada resposta possui estado `loading`, `success` ou `error`.
 - Rodadas reabertas com respostas pendentes são marcadas como erro, sem reiniciar requests antigas.
 
@@ -114,8 +123,11 @@ Todos os jogos chamam `askGameAction(context, agent, payload, signal?)`, mantend
 - Xadrez usa `chess.js` e `react-chessboard`; regras não devem ser reimplementadas manualmente.
 - Jokenpô envia histórico de rodadas `{ user, ai }`.
 - Forca usa contextos `hangman-chooser` e `hangman-guesser`.
-- RPG suporta cenários `fantasy`, `sci-fi`, `horror` e `custom`; quando o mestre é IA, a resposta pode incluir `audio_url`.
-- Batalha de rima usa dois agentes, três rounds, votos, retries e pode receber `musicTaskId` para polling em `src/services/audio.service.ts`.
+- RPG suporta cenários `fantasy`, `sci-fi`, `horror` e `custom`. Turnos de mestre IA e de jogadores IA podem trazer `audio_url`. Os jogadores IA também recebem `voice_id`, que é salvo no personagem para manter a mesma voz.
+- Batalha de rima usa dois agentes, três rounds, retries e pode receber `musicTaskId` para polling em `src/services/audio.service.ts`. Quando pronta, a música traz `lyricsTimings` para o karaokê. Os votos da batalha são calculados só no frontend e não entram no ranking do backend.
+- Textos livres (tema do RPG ou do rap, palavra e categoria da forca, narração e ações do RPG) podem ser validados antes do envio com `validateOrchestratorInput`, que chama `POST /orchestrator/validate`.
+
+Cada jogo salva seu estado em `localStorage`, numa chave própria com prefixo `discordia-` definida no `<feature>.constants.ts` (ex.: `discordia-chess-game`, `discordia-rpg-campaign`).
 
 ## Integração com backend
 
@@ -130,12 +142,17 @@ Endpoints usados atualmente:
 - `POST /auth/login`
 - `POST /auth/logout`
 - `GET /auth/me`
+- `POST /auth/verify-email`
+- `POST /auth/resend-verification`
 - `POST /users`
-- `PATCH /users/:id`
+- `PATCH /users/:id` (multipart com avatar ou JSON para dados de perfil)
+- `GET /find-all-agents`
 - `POST /ask-to-all`
 - `POST /ask-to-one`
 - `POST /rounds/:id/vote`
 - `POST /ai/game-action`
+- `POST /orchestrator/validate`
+- `POST /stats/game-status`
 - `GET /billing/plans`
 - `GET /billing/subscription/me`
 - `GET /billing/invoices/me`
@@ -149,7 +166,7 @@ Endpoints usados atualmente:
 
 O interceptor também:
 
-- atualiza o saldo exibido quando o backend envia `X-Credits-Balance`;
+- atualiza o saldo exibido quando o backend envia `X-Credits-Balance`. Hoje a API quase nunca envia esse header e o CORS não o expõe; use `refreshCredits()` quando o saldo precisar estar certo logo após uma ação cobrada;
 - redireciona `401` para `/login` fora de rotas públicas;
 - mostra toast e link para `/subscription` em `402/INSUFFICIENT_CREDITS`;
 - mostra toast e link para `/subscription` em `403/FEATURE_NOT_ALLOWED`.
@@ -179,6 +196,7 @@ Roles `admin` e `beta_tester` devem aparecer como acesso total/ilimitado, em par
 - Novas features com estado e componentes próprios devem preferir `src/features/<feature>`.
 - Use `cn()` de `src/lib/utils.ts` para compor classes Tailwind.
 - Use `lucide-react` para ícones de interface e `@lobehub/icons` para ícones das IAs.
+- O tema usa o provider próprio de `src/components/theme-provider.tsx` (`useTheme`), salvo em `localStorage['discordia-theme-select']`. Não use `next-themes`.
 - Novas rotas devem ser importadas com `lazy()` em `App.tsx` e protegidas conforme o tipo de acesso.
 - Recursos por plano devem ter `FeatureGate` e `requiresCapability` na navegação quando aparecerem no menu principal.
 - Preserve a normalização de respostas em `main.service.ts`, pois a API pode retornar `{ response }` ou `{ [agent]: { response } }`.
@@ -186,7 +204,7 @@ Roles `admin` e `beta_tester` devem aparecer como acesso total/ilimitado, em par
 
 ## Observações
 
-O projeto ainda não possui scripts de teste configurados no `package.json`. Hoje a validação disponível é feita com `pnpm run lint` e `pnpm run build`.
+O projeto ainda não possui scripts de teste configurados no `package.json`. Hoje a validação disponível é feita com `pnpm run build` (que inclui o typecheck `tsc -b`) e `pnpm run lint`, que passa sem erros, com alguns avisos de `react-refresh` e `react-hooks/exhaustive-deps` que já existiam.
 
 ## Autor
 
