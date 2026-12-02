@@ -30,6 +30,13 @@ pnpm exec eslint <arquivos alterados>       # lint só do que mudou
 - `VITE_FLAG_ISWORKING=true` liga o modo "em construção" (`PageCreating`) em `/`, `/login`, `/register` e `/auth/verify-email`. Não é feature flag por funcionalidade.
 - `VITE_EASYCHAT_LICENSE` só aparece em código comentado.
 
+## Deploy (Cloudflare Pages)
+
+- Push em `master` publica direto em `https://discordia.app.br`. Build com `pnpm run build`, saída em `dist`.
+- As `VITE_*` de produção ficam nas variáveis do Pages e entram no bundle **na hora do build**. Trocar uma delas só vale depois de um novo deploy.
+- Em produção, `VITE_API_BASE_URL=https://api.discordia.app.br`. Não use o domínio `*.up.railway.app`: o cookie `access_token` vira cookie de terceiro e é bloqueado no Safari e em abas anônimas.
+- O projeto não tem `404.html`, então o Pages já faz o fallback de SPA para o `index.html`. Não acrescente um `404.html` em `public/` sem configurar `_redirects`.
+
 ## Mapa do código
 
 - `src/main.tsx` monta `StrictMode > AuthProvider > CurrentIAProvider > AgentsProvider > App`.
