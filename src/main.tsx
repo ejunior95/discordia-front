@@ -5,6 +5,8 @@ import App from './App.tsx'
 import { AuthProvider } from './contexts/AuthContext.tsx'
 import { CurrentIAProvider } from './contexts/CurrentIAContext.tsx'
 import { AgentsProvider } from './contexts/AgentsContext.tsx'
+import { patchDomForExternalMutations } from './utils/patchDomForExternalMutations'
+import { reloadOnceForStaleChunk } from './utils/staleChunkReload'
 import '@ejunior95/easy-chat/dist/style.css';
 // import { EasyChat } from '@ejunior95/easy-chat';
 
@@ -52,6 +54,13 @@ import '@ejunior95/easy-chat/dist/style.css';
 // - Destaque que é possível ver como diferentes modelos de IA pensam e respondem de formas únicas.
 // - Se perguntarem sobre funcionalidades específicas, confirme se estão disponíveis ou em desenvolvimento.
 // `;
+
+patchDomForExternalMutations();
+
+// Depois de um deploy, os chunks antigos somem do Pages. Recarrega para pegar o novo build.
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadOnceForStaleChunk()) event.preventDefault();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

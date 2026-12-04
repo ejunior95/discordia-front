@@ -1,10 +1,14 @@
 import { Component, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { isStaleChunkError, reloadOnceForStaleChunk } from '@/utils/staleChunkReload';
 
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  /** Quando muda (ex.: a rota), o erro é descartado e os filhos renderizam de novo. */
+  resetKey?: string;
 }
 
 interface State {
@@ -20,8 +24,13 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    if (import.meta.env.DEV) {
-      console.error('ErrorBoundary caught:', error, info);
+    console.error('ErrorBoundary caught:', error, info.componentStack);
+    if (isStaleChunkError(error)) reloadOnceForStaleChunk();
+  }
+
+  componentDidUpdate(prevProps: Props) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
     }
   }
 
@@ -49,10 +58,13 @@ export class ErrorBoundary extends Component<Props, State> {
         <p className="text-muted-foreground max-w-md">
           Ocorreu um erro inesperado nesta página. Tente novamente ou recarregue.
         </p>
-        {import.meta.env.DEV && this.state.error && (
-          <pre className="max-w-xl text-xs text-left bg-muted p-3 rounded overflow-auto">
-            {this.state.error.message}
-          </pre>
+        {this.state.error && (
+          <details className="max-w-xl w-full text-left text-xs text-muted-foreground">
+            <summary className="cursor-pointer text-center">Detalhes técnicos</summary>
+            <pre className="mt-2 bg-muted p-3 rounded overflow-auto whitespace-pre-wrap break-words">
+              {this.state.error.name}: {this.state.error.message}
+            </pre>
+          </details>
         )}
         <div className="flex gap-3">
           <Button onClick={this.handleReset} variant="outline" className="gap-2 cursor-pointer">
@@ -65,4 +77,10 @@ export class ErrorBoundary extends Component<Props, State> {
       </div>
     );
   }
+}
+
+/** ErrorBoundary das rotas: trocar de página limpa o erro da página anterior. */
+export function RouteErrorBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
 }

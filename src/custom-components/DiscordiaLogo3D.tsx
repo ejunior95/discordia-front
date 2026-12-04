@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF, Environment, Float, Bounds } from '@react-three/drei';
 import type { Group } from 'three';
 import { cn } from '@/lib/utils';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const MODEL_URL = '/discordia-logo-3D.glb';
 const DRACO_DECODER_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
@@ -30,7 +31,41 @@ interface DiscordiaLogo3DProps {
   fallbackAlt?: string;
 }
 
+function hasWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    // Libera o contexto de teste: o celular tem um limite baixo de contextos WebGL.
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * O modelo, o decoder Draco e o HDR do `Environment` vêm da rede (os dois últimos
+ * de CDNs externas). Se algo falhar, ou se o aparelho não tiver WebGL, mostramos
+ * só a imagem estática em vez de derrubar a página inteira no ErrorBoundary global.
+ */
 export function DiscordiaLogo3D({ className, fallbackSrc, fallbackAlt = '' }: DiscordiaLogo3DProps) {
+  const [webglAvailable] = useState(hasWebGL);
+  const staticLogo = (
+    <div className={cn('relative', className)}>
+      <img src={fallbackSrc} alt={fallbackAlt} className="absolute inset-0 w-full h-full object-contain" />
+    </div>
+  );
+
+  if (!webglAvailable) return staticLogo;
+
+  return (
+    <ErrorBoundary fallback={staticLogo}>
+      <DiscordiaLogo3DCanvas className={className} fallbackSrc={fallbackSrc} fallbackAlt={fallbackAlt} />
+    </ErrorBoundary>
+  );
+}
+
+function DiscordiaLogo3DCanvas({ className, fallbackSrc, fallbackAlt = '' }: DiscordiaLogo3DProps) {
   const [ready, setReady] = useState(false);
 
   return (

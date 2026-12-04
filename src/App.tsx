@@ -6,7 +6,7 @@ import { Layout } from './custom-components/Layout';
 import Loader from './custom-components/Loader';
 import ProtectedRoute from './custom-components/ProtectedRoute';
 import PublicRoute from './custom-components/PublicRoute';
-import { ErrorBoundary } from './custom-components/ErrorBoundary';
+import { RouteErrorBoundary } from './custom-components/ErrorBoundary';
 import { FeatureGate } from './custom-components/FeatureGate';
 import CookieConsentBanner from './custom-components/CookieConsentBanner';
 
@@ -36,7 +36,7 @@ export default function App() {
   return (
     <ThemeProvider defaultTheme="system" storageKey="discordia-theme-select">
       <BrowserRouter>
-        <ErrorBoundary>
+        <RouteErrorBoundary>
           <Suspense fallback={<Loader />}>
           <Routes>
             <Route element={<Layout />}>
@@ -150,7 +150,7 @@ export default function App() {
             </Route>
           </Routes>
         </Suspense>
-        </ErrorBoundary>
+        </RouteErrorBoundary>
         <Toaster />
         <CookieConsentBanner />
       </BrowserRouter>
