@@ -7,10 +7,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { DeepSeek, Gemini, Grok, OpenAI } from "@lobehub/icons";
 import { Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { setCurrentIA } from "@/utils/globalFunctions";
+import { useCurrentIA, type CurrentIA } from "@/contexts/CurrentIAContext";
+import { useAgentsDisplay } from "@/hooks/useAgentDisplay";
+import { AGENTS } from "@/features/chat/types";
 
 interface DialogSelectIAProps {
   trigger: React.ReactNode;
@@ -20,17 +21,22 @@ interface DialogSelectIAProps {
 
 export function DialogSelectIA({ trigger, titleDialog, link }: DialogSelectIAProps) {
   const [selectedIA, setSelectedIA] = useState<string | null>(null);
-  const [currentIALink, setCurrentIALink] = useState<string>('');
+  const [currentIALink, setCurrentIALink] = useState<CurrentIA>('');
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { setCurrentIA } = useCurrentIA();
+  const agentsDisplay = useAgentsDisplay();
 
-  const ias = [
-    { icon: <OpenAI size={30} />, label: 'Chat GPT', sub: 'gpt-4o', linkValue: 'chat-gpt' },
-    { icon: <DeepSeek size={30} />, label: 'Deepseek', sub: 'deepseek-chat', linkValue: 'deepseek' },
-    { icon: <Gemini size={30} />, label: 'Gemini', sub: 'gemini-2.0-flash', linkValue: 'gemini' },
-    { icon: <Grok size={30} />, label: 'Grok', sub: 'grok-3-beta', linkValue: 'grok' },
-  ];
-  
+  const ias = AGENTS.map((agent) => {
+    const cfg = agentsDisplay[agent];
+    return {
+      icon: <cfg.Icon size={30} />,
+      label: cfg.label,
+      sub: cfg.model,
+      linkValue: agent,
+    };
+  });
+
   const handleSelect = () => {
     setCurrentIA(currentIALink);
     if(link) {
@@ -56,7 +62,7 @@ export function DialogSelectIA({ trigger, titleDialog, link }: DialogSelectIAPro
           {ias.map((ia) => (
             <div
               key={ia.label}
-              onClick={() => [setSelectedIA(ia.label), setCurrentIALink(ia.linkValue)]}
+              onClick={() => [setSelectedIA(ia.label), setCurrentIALink(ia.linkValue as CurrentIA)]}
               className={`
                 flex 
                 items-center 
@@ -75,7 +81,7 @@ export function DialogSelectIA({ trigger, titleDialog, link }: DialogSelectIAPro
               <div className="flex space-x-4 items-center">
                 {ia.icon}
                 <div className="flex flex-col">
-                  <p className="text-sm font-medium leading-none">{ia.label}</p>
+                  <p className="text-md font-medium leading-none">{ia.label}</p>
                   <p className="text-sm text-muted-foreground">{ia.sub}</p>
                 </div>
               </div>
@@ -86,7 +92,7 @@ export function DialogSelectIA({ trigger, titleDialog, link }: DialogSelectIAPro
           <Button
             disabled={!selectedIA}
             onClick={handleSelect}
-            className="cursor-pointer p-6 mb-4 bg-blue-600 text-white font-semibold rounded-md shadow-md hover:bg-blue-700 transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="cursor-pointer p-6 mb-4 bg-blue-600 text-white text-lg font-semibold rounded-md shadow-md hover:bg-blue-700 transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Vamos lá!
           </Button>

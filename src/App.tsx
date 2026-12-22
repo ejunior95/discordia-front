@@ -6,13 +6,9 @@ import { Layout } from './custom-components/Layout';
 import Loader from './custom-components/Loader';
 import ProtectedRoute from './custom-components/ProtectedRoute';
 import PublicRoute from './custom-components/PublicRoute';
-import { 
-  Gamepad2, 
-  House, 
-  MessagesSquare, 
-  MicVocal, 
-  Swords 
-} from 'lucide-react';
+import { RouteErrorBoundary } from './custom-components/ErrorBoundary';
+import { FeatureGate } from './custom-components/FeatureGate';
+import CookieConsentBanner from './custom-components/CookieConsentBanner';
 
 const Home = lazy(() => import('./pages/Home'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -20,6 +16,7 @@ const PageCreating = lazy(() => import('./pages/PageCreating'));
 const Chat = lazy(() => import('./pages/Chat'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const Games = lazy(() => import('./pages/Games'));
 const RapBattle = lazy(() => import('./pages/RapBattle'));
 const RolePlaying = lazy(() => import('./pages/RolePlaying'));
@@ -30,21 +27,17 @@ const Chess = lazy(() => import('./pages/Chess'));
 const Jokenpo = lazy(() => import('./pages/Jokenpo'));
 const Hangman = lazy(() => import('./pages/Hangman'));
 const NotFound = lazy(() => import('./pages/NotFound'));
-
-export const navigationItems = [
-  { label: 'Início', path: '/home', icon: House },
-  { label: 'Chat', path: '/chat', icon: MessagesSquare },
-  { label: 'Jogos', path: '/games', icon: Gamepad2 },
-  { label: 'Batalha de rima', path: '/rap-battle', icon: MicVocal },
-  { label: 'RPG', path: '/rpg', icon: Swords },
-];
+const Terms = lazy(() => import('./pages/Terms'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const Cookies = lazy(() => import('./pages/Cookies'));
 
 export default function App() {
   const flagPageIsCreating = import.meta.env.VITE_FLAG_ISWORKING;
   return (
     <ThemeProvider defaultTheme="system" storageKey="discordia-theme-select">
       <BrowserRouter>
-        <Suspense fallback={<Loader />}>
+        <RouteErrorBoundary>
+          <Suspense fallback={<Loader />}>
           <Routes>
             <Route element={<Layout />}>
               
@@ -63,25 +56,25 @@ export default function App() {
 
               <Route path="/games" element={
                 <ProtectedRoute>
-                  <Games />
+                  <FeatureGate capability="games"><Games /></FeatureGate>
                 </ProtectedRoute>
               } />
 
               <Route path="/games/chess" element={
                 <ProtectedRoute>
-                  <Chess />
+                  <FeatureGate capability="games"><Chess /></FeatureGate>
                 </ProtectedRoute>
               } />
 
               <Route path="/games/jokenpo" element={
                 <ProtectedRoute>
-                  <Jokenpo />
+                  <FeatureGate capability="games"><Jokenpo /></FeatureGate>
                 </ProtectedRoute>
               } />
               
               <Route path="/games/hangman" element={
                 <ProtectedRoute>
-                  <Hangman />
+                  <FeatureGate capability="games"><Hangman /></FeatureGate>
                 </ProtectedRoute>
               } />
  
@@ -95,14 +88,14 @@ export default function App() {
 
               <Route path="/rap-battle" element={
                 <ProtectedRoute>
-                  <RapBattle />
+                  <FeatureGate capability="games"><RapBattle /></FeatureGate>
                 </ProtectedRoute>
               } />
  
 
               <Route path="/rpg" element={
                 <ProtectedRoute>
-                  <RolePlaying />
+                  <FeatureGate capability="audio"><RolePlaying /></FeatureGate>
                 </ProtectedRoute>
               } />
  
@@ -121,7 +114,7 @@ export default function App() {
  
               <Route path="/chat" element={
                 <ProtectedRoute>
-                  <Chat />
+                  <FeatureGate capability="chat"><Chat /></FeatureGate>
                 </ProtectedRoute>
               } />
 
@@ -140,11 +133,26 @@ export default function App() {
                   <Register />
                 </PublicRoute>
               } />
+
+              <Route path="/auth/verify-email" element={
+                flagPageIsCreating === "true" ? 
+                <PageCreating /> :
+                <PublicRoute>
+                  <VerifyEmail />
+                </PublicRoute>
+              } />
+
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/cookies" element={<Cookies />} />
+
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
         </Suspense>
+        </RouteErrorBoundary>
         <Toaster />
+        <CookieConsentBanner />
       </BrowserRouter>
     </ThemeProvider>
   );

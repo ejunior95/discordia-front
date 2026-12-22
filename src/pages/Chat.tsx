@@ -1,31 +1,42 @@
-import { ChatBody } from "@/custom-components/ChatBody"
-import { useAuth } from "@/hooks/useAuth";
-import { getUserInfo } from "@/services/auth.service";
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from 'react';
+import { ChatEmptyState } from '../features/chat/components/ChatEmptyState';
+import { QuestionInput } from '../features/chat/components/QuestionInput';
+import { RoundsHistory } from '../features/chat/components/RoundsHistory';
+import { useChatRounds } from '../features/chat/hooks/useChatRounds';
 
-export default function Chat () {
-    const { setUser } = useAuth();
-    const navigate = useNavigate();
+export default function Chat() {
+  const { rounds, isAsking, ask, retry, vote, abort, clear } = useChatRounds();
+  const [question, setQuestion] = useState('');
 
-    useEffect(() => {
-        const fetchUser = async () => {
-          const user = await getUserInfo();
-          if (user) {
-            setUser(user);
-          } else {
-            navigate('/login');
-          }
-        };
-        fetchUser();
-      }, []);
-      
+  const handleSubmit = async () => {
+    const q = question.trim();
+    if (!q) return;
+    setQuestion('');
+    await ask(q);
+  };
 
-    return(
-        <>
-          <section className='w-full flex-col justify-items-center'>
-              <ChatBody />
-          </section>
-        </>
-    )
+  return (
+    <section className="flex flex-col h-[calc(100dvh-5rem)] max-w-6xl mx-auto w-full px-4 md:px-6">
+      {rounds.length === 0 ? (
+        <ChatEmptyState onSelectSuggestion={setQuestion} />
+      ) : (
+        <RoundsHistory
+          rounds={rounds}
+          onVote={vote}
+          onRetry={retry}
+          onClear={clear}
+        />
+      )}
+      <div className="pt-4 sticky bottom-0 bg-background">
+        <QuestionInput
+          value={question}
+          onChange={setQuestion}
+          onSubmit={handleSubmit}
+          onAbort={abort}
+          isAsking={isAsking}
+          autoFocus
+        />
+      </div>
+    </section>
+  );
 }

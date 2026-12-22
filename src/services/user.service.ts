@@ -1,28 +1,28 @@
 import { api } from "@/server/api";
+import type { IUpdateUser } from "@/interfaces/user";
 
-export default class UserService {
+export async function createUser(data: FormData) {
+    return api.request({
+        method: 'POST',
+        url: 'users',
+        data,
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+}
 
-  async create(data: FormData) {
-        const response = await api.request({
-          method: 'POST',
-          url: 'users',
-          data,
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        });
-        return response;
-    }
+export async function updateUser(id: string, data: FormData) {
+    return api.request({
+        method: 'PATCH',
+        url: `users/${id}`,
+        data,
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+}
 
-    async update(id: string, data: FormData) {
-        const response = await api.request({
-          method: 'PATCH',
-          url: `users/${id}`,
-          data,
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        });
-        return response;
-    }
+export async function updateUserProfile(id: string, data: IUpdateUser) {
+    return api.request({
+        method: 'PATCH',
+        url: `users/${id}`,
+        data,
+    });
 }

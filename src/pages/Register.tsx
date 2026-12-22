@@ -1,9 +1,14 @@
+import { motion } from 'framer-motion';
 import { RegisterForm } from "@/components/register-form";
+import AuthLayout from '@/custom-components/AuthLayout';
+import { pageMotion } from '@/utils/pageMotion';
 
-export default function Login() {
+export default function Register() {
     return(
-        <div className='w-full h-dvh flex-col place-content-center justify-items-center'>
-            <RegisterForm />
-        </div>
+        <AuthLayout>
+            <motion.div {...pageMotion}>
+                <RegisterForm />
+            </motion.div>
+        </AuthLayout>
     )
 }
