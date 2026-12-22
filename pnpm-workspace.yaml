@@ -1,2 +1,4 @@
-onlyBuiltDependencies:
-  - esbuild
+allowBuilds:
+  esbuild: false
+minimumReleaseAgeExclude:
+  - '@ejunior95/easy-chat@1.6.2'
